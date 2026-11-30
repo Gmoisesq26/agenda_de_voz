@@ -5,6 +5,7 @@ import 'controllers/agenda_controller.dart';
 import 'widgets/home_shell.dart';
 import 'controllers/voz_controller.dart';
 import 'services/google_calendar_service.dart';
+import 'services/outlook_calendar_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -12,6 +13,7 @@ Future<void> main() async {
   await agenda.cargar();
   await voz.init();
   await googleCalendar.restaurarSesion();
+  await outlookCalendar.restaurarSesion();
   runApp(const AgendaDeVozApp());
 }
 

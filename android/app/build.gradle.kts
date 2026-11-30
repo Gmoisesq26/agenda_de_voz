@@ -27,6 +27,9 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders.putAll(
+            mapOf("appAuthRedirectScheme" to "msauth")
+        )
     }
 
     buildTypes {
