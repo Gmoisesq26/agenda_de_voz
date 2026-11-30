@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../controllers/agenda_controller.dart';
 import '../widgets/evento_tile.dart';
+import 'configuracion_screen.dart';
 
 class InicioScreen extends StatelessWidget {
   const InicioScreen({super.key});
@@ -15,7 +16,19 @@ class InicioScreen extends StatelessWidget {
     ).format(DateTime.now());
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Agenda de hoy')),
+      appBar: AppBar(
+        title: const Text('Agenda de hoy'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: 'Configuración',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ConfiguracionScreen()),
+            ),
+          ),
+        ],
+      ),
       body: ListenableBuilder(
         listenable: agenda,
         builder: (context, _) {

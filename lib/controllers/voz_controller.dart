@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:intl/intl.dart';
 
+import 'ajustes_controller.dart';
 import 'agenda_controller.dart';
 
 enum EstadoVoz { detenido, leyendo, pausado }
@@ -18,10 +19,20 @@ class VozController extends ChangeNotifier {
       (_frases.isNotEmpty && _indice < _frases.length) ? _frases[_indice] : '';
 
   Future<void> init() async {
-    await _tts.setLanguage('es-MX');
-    await _tts.setSpeechRate(0.5);
-    await _tts.setPitch(1.0);
     await _tts.awaitSpeakCompletion(true);
+    await aplicarAjustes();
+  }
+
+  Future<void> aplicarAjustes() async {
+    await _tts.setLanguage(ajustes.idioma);
+    await _tts.setSpeechRate(ajustes.velocidad);
+    await _tts.setPitch(ajustes.tono);
+  }
+
+  Future<void> probar() async {
+    await detener();
+    await aplicarAjustes();
+    await _tts.speak('Hola, así sonará la lectura de tu agenda.');
   }
 
   List<String> _construirFrases() {
@@ -55,6 +66,8 @@ class VozController extends ChangeNotifier {
     final sesion = ++_sesion;
     estado = EstadoVoz.leyendo;
     notifyListeners();
+
+    await aplicarAjustes();
 
     while (_indice < _frases.length) {
       await _tts.speak(_frases[_indice]);
