@@ -1,21 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../controllers/navegacion.dart';
 import '../screens/inicio_screen.dart';
 import '../screens/voz_screen.dart';
 import '../screens/actividades_screen.dart';
 import '../screens/calendarios_screen.dart';
 
-class HomeShell extends StatefulWidget {
+class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
 
-  @override
-  State<HomeShell> createState() => _HomeShellState();
-}
-
-class _HomeShellState extends State<HomeShell> {
-  int _indice = 0;
-
-  final _pantallas = const [
+  static const _pantallas = [
     InicioScreen(),
     VozScreen(),
     ActividadesScreen(),
@@ -24,23 +18,26 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: _pantallas[_indice],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _indice,
-        onDestinationSelected: (i) => setState(() => _indice = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.today), label: 'Inicio'),
-          NavigationDestination(
-            icon: Icon(Icons.record_voice_over),
-            label: 'Voz',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.checklist),
-            label: 'Actividades',
-          ),
-          NavigationDestination(icon: Icon(Icons.sync), label: 'Calendarios'),
-        ],
+    return ValueListenableBuilder<int>(
+      valueListenable: pestanaActual,
+      builder: (context, indice, _) => Scaffold(
+        body: _pantallas[indice],
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: indice,
+          onDestinationSelected: (i) => pestanaActual.value = i,
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.today), label: 'Inicio'),
+            NavigationDestination(
+              icon: Icon(Icons.record_voice_over),
+              label: 'Voz',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.checklist),
+              label: 'Actividades',
+            ),
+            NavigationDestination(icon: Icon(Icons.sync), label: 'Calendarios'),
+          ],
+        ),
       ),
     );
   }

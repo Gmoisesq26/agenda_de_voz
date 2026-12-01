@@ -6,6 +6,7 @@ import '../services/google_calendar_service.dart';
 import '../services/outlook_calendar_service.dart';
 import '../services/sincronizacion.dart';
 import '../services/notificaciones_service.dart';
+import 'matutina_screen.dart';
 
 class ConfiguracionScreen extends StatefulWidget {
   const ConfiguracionScreen({super.key});
@@ -201,6 +202,21 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen> {
                   }
                 }
               },
+            ),
+            _titulo('Agenda matutina'),
+            ListTile(
+              leading: const Icon(Icons.wb_sunny_outlined),
+              title: const Text('Alarma con resumen hablado'),
+              subtitle: Text(
+                ajustes.matutinaActiva
+                    ? 'Activa · ${ajustes.matutinaHoraTexto}'
+                    : 'Desactivada',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MatutinaScreen()),
+              ),
             ),
             ListTile(
               title: const Text('Avisar antes de'),

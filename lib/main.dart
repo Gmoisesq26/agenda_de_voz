@@ -19,6 +19,7 @@ Future<void> main() async {
   await googleCalendar.restaurarSesion();
   await outlookCalendar.restaurarSesion();
   runApp(const AgendaDeVozApp());
+  notificaciones.atenderLanzamiento();
 }
 
 class AgendaDeVozApp extends StatelessWidget {

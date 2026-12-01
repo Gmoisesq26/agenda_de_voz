@@ -35,14 +35,17 @@ class VozController extends ChangeNotifier {
     await _tts.speak('Hola, así sonará la lectura de tu agenda.');
   }
 
-  List<String> _construirFrases() {
+  List<String> _construirFrases({bool matutino = false}) {
     final eventos = agenda.deHoy;
+    final saludo = matutino ? ['Buenos días.'] : <String>[];
+
     if (eventos.isEmpty) {
-      return ['No tienes actividades programadas para hoy.'];
+      return [...saludo, 'No tienes actividades programadas para hoy.'];
     }
 
     final n = eventos.length;
     final frases = <String>[
+      ...saludo,
       n == 1 ? 'Hoy tienes una actividad.' : 'Hoy tienes $n actividades.',
     ];
 
@@ -56,8 +59,8 @@ class VozController extends ChangeNotifier {
     return frases;
   }
 
-  Future<void> leer() async {
-    _frases = _construirFrases();
+  Future<void> leer({bool matutino = false}) async {
+    _frases = _construirFrases(matutino: matutino);
     _indice = 0;
     await _reproducir();
   }
