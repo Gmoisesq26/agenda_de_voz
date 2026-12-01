@@ -5,6 +5,7 @@ import '../controllers/voz_controller.dart';
 import '../services/google_calendar_service.dart';
 import '../services/outlook_calendar_service.dart';
 import '../services/sincronizacion.dart';
+import '../services/notificaciones_service.dart';
 
 class ConfiguracionScreen extends StatefulWidget {
   const ConfiguracionScreen({super.key});
@@ -188,9 +189,17 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen> {
             SwitchListTile(
               title: const Text('Recordatorios de actividades'),
               value: ajustes.notificaciones,
-              onChanged: (v) {
+              onChanged: (v) async {
                 ajustes.actualizar(notificaciones: v);
                 ajustes.guardar();
+                if (v) {
+                  final ok = await notificaciones.pedirPermiso();
+                  if (!ok && mounted) {
+                    _mensaje(
+                      'Activa las notificaciones de la app en los ajustes del teléfono',
+                    );
+                  }
+                }
               },
             ),
             ListTile(
@@ -213,11 +222,21 @@ class _ConfiguracionScreenState extends State<ConfiguracionScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-              child: Text(
-                'Los recordatorios se activarán en el siguiente paso (5B). '
-                'Por ahora estas opciones solo se guardan.',
-                style: Theme.of(context).textTheme.bodySmall,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.tonalIcon(
+                  onPressed: () async {
+                    await notificaciones.probar();
+                    if (mounted) {
+                      _mensaje(
+                        'Llegará en unos 5 segundos. Puedes salir de la app.',
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.notifications_active),
+                  label: const Text('Probar notificación'),
+                ),
               ),
             ),
           ],
