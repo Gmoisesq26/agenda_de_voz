@@ -9,9 +9,13 @@ import 'outlook_calendar_service.dart';
   return (inicio, inicio.add(const Duration(days: 30)));
 }
 
-Future<void> sincronizarGoogle() async {
+Future<void> sincronizarGoogle({bool interactivo = true}) async {
   final (desde, hasta) = _rango();
-  final eventos = await googleCalendar.obtenerEventos(desde, hasta);
+  final eventos = await googleCalendar.obtenerEventos(
+    desde,
+    hasta,
+    interactivo: interactivo,
+  );
   await agenda.reemplazarEventosDe(OrigenCalendario.google, eventos);
 }
 

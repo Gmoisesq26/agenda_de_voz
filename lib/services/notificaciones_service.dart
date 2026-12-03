@@ -10,6 +10,8 @@ import '../controllers/agenda_controller.dart';
 import '../controllers/ajustes_controller.dart';
 import '../controllers/navegacion.dart';
 import '../controllers/voz_controller.dart';
+import 'sincronizacion_automatica.dart';
+import 'alarma_nativa_service.dart';
 
 class NotificacionesService {
   final FlutterLocalNotificationsPlugin _plugin =
@@ -38,24 +40,24 @@ class NotificacionesService {
 
   static final _detallesMatutina = NotificationDetails(
     android: AndroidNotificationDetails(
-      // Canal NUEVO: Android no deja cambiar el sonido ni la importancia
-      // de un canal ya creado, por eso cambia el id.
-      'agenda_matutina_alarma',
+      'agenda_matutina_alarma_v2',
       'Alarma de agenda matutina',
-      channelDescription: 'Alarma diaria con el resumen de tus actividades',
+      channelDescription: 'Alarma diaria con sonido y vibración para tu agenda',
+
       importance: Importance.max,
       priority: Priority.max,
+
       category: AndroidNotificationCategory.alarm,
       audioAttributesUsage: AudioAttributesUsage.alarm,
-      sound: const UriAndroidNotificationSound(
-        'content://settings/system/alarm_alert',
-      ),
+
       playSound: true,
       enableVibration: true,
+
       fullScreenIntent: true,
       visibility: NotificationVisibility.public,
-      additionalFlags: Int32List.fromList(<int>[4]), // 4 = repetir el sonido
-      timeoutAfter: 60000, // se apaga sola al minuto
+
+      additionalFlags: Int32List.fromList(<int>[4]),
+      timeoutAfter: 60000,
     ),
     iOS: const DarwinNotificationDetails(),
   );
@@ -90,20 +92,31 @@ class NotificacionesService {
   void atenderLanzamiento() {
     if (_lanzadoPorMatutina) {
       _lanzadoPorMatutina = false;
-      _abrirResumen(idNotificacion: _idLanzamiento);
+      escucharResumenMatutino(idNotificacion: _idLanzamiento);
     }
   }
 
   void _alTocar(NotificationResponse respuesta) {
     if (respuesta.payload == 'matutina') {
-      _abrirResumen(idNotificacion: respuesta.id);
+      escucharResumenMatutino(idNotificacion: respuesta.id);
     }
   }
 
-  Future<void> _abrirResumen({int? idNotificacion}) async {
-    // Apaga el sonido de la alarma antes de empezar a hablar.
+  /// Apaga la alarma (si venía de una), sincroniza los calendarios y lee el
+  /// resumen del día con los eventos más recientes.
+  Future<void> escucharResumenMatutino({int? idNotificacion}) async {
+    // Apaga el sonido de la alarma antes de hablar.
     if (idNotificacion != null) await _plugin.cancel(id: idNotificacion);
     pestanaActual.value = 1; // pestaña Voz
+
+    try {
+      await sincronizacionAuto
+          .sincronizarTodo(forzar: true)
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // Sin internet o tardó demasiado: se lee lo que ya hay guardado.
+    }
+
     voz.leer(matutino: true);
   }
 
@@ -134,19 +147,33 @@ class NotificacionesService {
     if (!_listo) return;
 
     final pendientes = agenda.todos.where((e) => !e.completado).toList();
+
     final firma =
         '${ajustes.notificaciones}|${ajustes.minutosAntes}|'
         '${ajustes.matutinaActiva}|${ajustes.matutinaHora}:${ajustes.matutinaMinuto}|'
         '${(ajustes.matutinaDias.toList()..sort()).join()}|'
         '${pendientes.map((e) => '${e.id}@${e.inicio.millisecondsSinceEpoch}').join(',')}';
-    if (firma == _ultimaFirma) return; // nada cambió
+
+    if (firma == _ultimaFirma) return;
     _ultimaFirma = firma;
 
+    // Cancela las notificaciones anteriores de Flutter.
     await _plugin.cancelAll();
 
+    // Cancela las alarmas nativas programadas anteriormente.
+    await AlarmaNativaService.instance.cancelarAlarma();
+
     final modo = await _modoProgramacion();
-    if (ajustes.notificaciones) await _programarRecordatorios(pendientes, modo);
-    if (ajustes.matutinaActiva) await _programarMatutinas(pendientes, modo);
+
+    // Conserva los recordatorios normales de actividades.
+    if (ajustes.notificaciones) {
+      await _programarRecordatorios(pendientes, modo);
+    }
+
+    // Programa las alarmas matutinas mediante Android.
+    if (ajustes.matutinaActiva) {
+      await _programarMatutinas();
+    }
   }
 
   Future<void> _programarRecordatorios(
@@ -181,12 +208,23 @@ class NotificacionesService {
     }
   }
 
-  Future<void> _programarMatutinas(
-    List<dynamic> pendientes,
-    AndroidScheduleMode modo,
-  ) async {
+  Future<void> _programarMatutinas() async {
+    if (!ajustes.matutinaActiva) return;
+
+    final servicio = AlarmaNativaService.instance;
+
+    // Android necesita permiso para programar alarmas exactas.
+    final permiso = await servicio.puedeProgramarExactas();
+
+    if (!permiso) {
+      debugPrint(
+        'No se programaron las alarmas: falta el permiso de alarmas exactas.',
+      );
+      return;
+    }
+
     final ahora = DateTime.now();
-    var n = 0;
+    var programadas = 0;
 
     for (var d = 0; d <= _diasAdelante; d++) {
       final momento = DateTime(
@@ -196,39 +234,23 @@ class NotificacionesService {
         ajustes.matutinaHora,
         ajustes.matutinaMinuto,
       );
+
       if (!momento.isAfter(ahora)) continue;
-      if (!ajustes.matutinaDias.contains(momento.weekday)) continue;
 
-      final cuantas = pendientes
-          .where(
-            (e) =>
-                e.inicio.year == momento.year &&
-                e.inicio.month == momento.month &&
-                e.inicio.day == momento.day,
-          )
-          .length;
+      if (!ajustes.matutinaDias.contains(momento.weekday)) {
+        continue;
+      }
 
-      final resumen = cuantas == 0
-          ? 'No tienes actividades para hoy.'
-          : cuantas == 1
-          ? 'Tienes 1 actividad hoy.'
-          : 'Tienes $cuantas actividades hoy.';
+      final correcto = await servicio.programarAlarma(momento);
 
-      try {
-        await _plugin.zonedSchedule(
-          id: _idMatutina + n,
-          title: 'Buenos días',
-          body: '$resumen Toca para escucharlas.',
-          scheduledDate: _comoTZ(momento),
-          notificationDetails: _detallesMatutina,
-          androidScheduleMode: modo,
-          payload: 'matutina',
-        );
-        n++;
-      } catch (err) {
-        debugPrint('No se pudo programar la alarma matutina: $err');
+      if (correcto) {
+        programadas++;
+      } else {
+        debugPrint('No se pudo programar la alarma del ${momento.toString()}');
       }
     }
+
+    debugPrint('Alarmas matutinas programadas: $programadas');
   }
 
   /// Próxima alarma matutina (para mostrarla en pantalla).
@@ -265,18 +287,19 @@ class NotificacionesService {
   }
 
   /// Alarma matutina de prueba en 5 segundos.
-  Future<void> probarMatutina() async {
+  Future<bool> probarMatutina() async {
     await pedirPermiso();
-    final modo = await _modoProgramacion();
-    await _plugin.zonedSchedule(
-      id: _idPruebaMatutina,
-      title: 'Buenos días',
-      body: 'Toca para escuchar tus actividades de hoy.',
-      scheduledDate: _comoTZ(DateTime.now().add(const Duration(seconds: 5))),
-      notificationDetails: _detallesMatutina,
-      androidScheduleMode: modo,
-      payload: 'matutina',
-    );
+
+    final servicio = AlarmaNativaService.instance;
+
+    var permiso = await servicio.puedeProgramarExactas();
+
+    if (!permiso) {
+      await servicio.solicitarPermisoAlarmas();
+      return false;
+    }
+
+    return await servicio.programarPrueba();
   }
 
   Future<AndroidScheduleMode> _modoProgramacion() async {
