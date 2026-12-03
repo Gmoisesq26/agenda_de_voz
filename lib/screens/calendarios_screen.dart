@@ -88,7 +88,9 @@ class _CalendariosScreenState extends State<CalendariosScreen> {
                 label: const Text('Conectar'),
               )
             else
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   FilledButton.icon(
                     onPressed: _cargando
@@ -97,7 +99,6 @@ class _CalendariosScreenState extends State<CalendariosScreen> {
                     icon: const Icon(Icons.sync),
                     label: const Text('Sincronizar'),
                   ),
-                  const SizedBox(width: 8),
                   OutlinedButton(
                     onPressed: _cargando
                         ? null

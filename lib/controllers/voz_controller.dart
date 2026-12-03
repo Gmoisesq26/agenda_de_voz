@@ -18,6 +18,54 @@ class VozController extends ChangeNotifier {
   String get fraseActual =>
       (_frases.isNotEmpty && _indice < _frases.length) ? _frases[_indice] : '';
 
+  /// Avance de la lectura (0 a 1), para la barra de progreso.
+  double get progreso =>
+      _frases.isEmpty ? 0 : (_indice / _frases.length).clamp(0.0, 1.0);
+
+  /// Salta a la siguiente actividad.
+  Future<void> siguiente() async {
+    if (estado == EstadoVoz.detenido || _frases.isEmpty) return;
+    final nuevo = _indice + 1;
+
+    if (estado == EstadoVoz.pausado) {
+      // En pausa: solo se mueve la posición y sigue en pausa.
+      if (nuevo >= _frases.length) {
+        await detener();
+        return;
+      }
+      _indice = nuevo;
+      notifyListeners();
+      return;
+    }
+
+    // Leyendo: se corta la frase actual y se sigue con la siguiente.
+    _sesion++;
+    await _tts.stop();
+    if (nuevo >= _frases.length) {
+      await detener();
+      return;
+    }
+    _indice = nuevo;
+    await _reproducir();
+  }
+
+  /// Regresa a la actividad anterior.
+  Future<void> anterior() async {
+    if (estado == EstadoVoz.detenido || _frases.isEmpty) return;
+    final nuevo = _indice > 0 ? _indice - 1 : 0;
+
+    if (estado == EstadoVoz.pausado) {
+      _indice = nuevo;
+      notifyListeners();
+      return;
+    }
+
+    _sesion++;
+    await _tts.stop();
+    _indice = nuevo;
+    await _reproducir();
+  }
+
   Future<void> init() async {
     await _tts.awaitSpeakCompletion(true);
     await aplicarAjustes();

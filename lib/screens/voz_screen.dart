@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../controllers/voz_controller.dart';
 import '../controllers/agenda_controller.dart';
+import '../controllers/voz_controller.dart';
+import '../widgets/ondas_voz.dart';
 
 class VozScreen extends StatelessWidget {
   const VozScreen({super.key});
@@ -14,12 +15,13 @@ class VozScreen extends StatelessWidget {
         listenable: Listenable.merge([voz, agenda]),
         builder: (context, _) {
           final estado = voz.estado;
+          final leyendo = estado == EstadoVoz.leyendo;
+          final detenido = estado == EstadoVoz.detenido;
           final total = agenda.deHoy.length;
 
           return Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
                   total == 0
@@ -27,72 +29,82 @@ class VozScreen extends StatelessWidget {
                       : 'Hoy tienes $total ${total == 1 ? 'actividad' : 'actividades'}',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                const SizedBox(height: 32),
 
-                // Botón principal
-                GestureDetector(
-                  onTap: () {
-                    if (estado == EstadoVoz.detenido) {
-                      voz.leer();
-                    } else if (estado == EstadoVoz.leyendo) {
-                      voz.pausar();
-                    } else {
-                      voz.reanudar();
-                    }
-                  },
-                  child: CircleAvatar(
-                    radius: 70,
-                    backgroundColor: Theme.of(context).colorScheme.primary,
-                    child: Icon(
-                      estado == EstadoVoz.leyendo
-                          ? Icons.pause
-                          : Icons.play_arrow,
-                      size: 70,
-                      color: Theme.of(context).colorScheme.onPrimary,
+                // Ondas que se mueven cuando suena la voz
+                Expanded(
+                  child: Center(child: OndasVoz(activo: leyendo)),
+                ),
+
+                // Texto que se está leyendo
+                SizedBox(
+                  height: 96,
+                  child: Center(
+                    child: Text(
+                      detenido
+                          ? 'Toca ▶ para escuchar tu agenda'
+                          : voz.fraseActual,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyLarge,
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                Text(switch (estado) {
-                  EstadoVoz.detenido => 'Toca para leer mi agenda',
-                  EstadoVoz.leyendo => 'Leyendo...',
-                  EstadoVoz.pausado => 'En pausa',
-                }),
-                const SizedBox(height: 32),
 
-                // Controles secundarios
+                // Barra de progreso
+                LinearProgressIndicator(
+                  value: detenido ? 0 : voz.progreso,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                const SizedBox(height: 24),
+
+                // Controles tipo reproductor
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: voz.repetir,
+                    IconButton(
+                      tooltip: 'Repetir',
+                      iconSize: 28,
                       icon: const Icon(Icons.replay),
-                      label: const Text('Repetir'),
+                      onPressed: voz.repetir,
                     ),
-                    const SizedBox(width: 12),
-                    OutlinedButton.icon(
-                      onPressed: estado == EstadoVoz.detenido
-                          ? null
-                          : voz.detener,
+                    IconButton.filledTonal(
+                      tooltip: 'Actividad anterior',
+                      iconSize: 32,
+                      icon: const Icon(Icons.skip_previous),
+                      onPressed: detenido ? null : voz.anterior,
+                    ),
+                    IconButton.filled(
+                      tooltip: leyendo ? 'Pausar' : 'Reproducir',
+                      iconSize: 44,
+                      style: IconButton.styleFrom(
+                        padding: const EdgeInsets.all(14),
+                      ),
+                      icon: Icon(leyendo ? Icons.pause : Icons.play_arrow),
+                      onPressed: () {
+                        if (detenido) {
+                          voz.leer();
+                        } else if (leyendo) {
+                          voz.pausar();
+                        } else {
+                          voz.reanudar();
+                        }
+                      },
+                    ),
+                    IconButton.filledTonal(
+                      tooltip: 'Siguiente actividad',
+                      iconSize: 32,
+                      icon: const Icon(Icons.skip_next),
+                      onPressed: detenido ? null : voz.siguiente,
+                    ),
+                    IconButton(
+                      tooltip: 'Detener',
+                      iconSize: 28,
                       icon: const Icon(Icons.stop),
-                      label: const Text('Detener'),
+                      onPressed: detenido ? null : voz.detener,
                     ),
                   ],
                 ),
-                const SizedBox(height: 32),
-
-                // Texto que se está leyendo
-                if (estado != EstadoVoz.detenido)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        voz.fraseActual,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                    ),
-                  ),
+                const SizedBox(height: 16),
               ],
             ),
           );
